@@ -63,12 +63,12 @@ describe("database bootstrap / migration", () => {
         );
         const row = (
             await db.$client.execute(
-                "SELECT published, airplay, hdmi, whiteboard, capacity, floor FROM rooms WHERE room_id='x'",
+                "SELECT published, display, hdmi, whiteboard, capacity, floor FROM rooms WHERE room_id='x'",
             )
         ).rows[0];
 
         expect(Number(row.published)).toBe(0);
-        expect(Number(row.airplay)).toBe(0);
+        expect(Number(row.display)).toBe(0);
         expect(Number(row.hdmi)).toBe(0);
         expect(Number(row.whiteboard)).toBe(0);
         expect(row.capacity).toBeNull();

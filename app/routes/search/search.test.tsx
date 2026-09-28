@@ -54,7 +54,7 @@ const room = {
         name: "Shared Learning - 409",
         type: "shared-learning-room" as const,
         capacity: 4,
-        amenities: { airplay: true, hdmi: true, whiteboard: true },
+        amenities: { display: true, hdmi: true, whiteboard: true },
         availableTimes: ["9:00 AM"],
         availableDurations: [15, 30, 60, 120],
         date: "2026-07-15",

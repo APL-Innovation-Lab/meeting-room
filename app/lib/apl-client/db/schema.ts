@@ -60,7 +60,7 @@ export const Rooms = sqliteTable(
         floor: integer("floor"),
         image: text("image"),
         published: integer("published", { mode: "boolean" }).notNull().default(false),
-        airplay: integer("airplay", { mode: "boolean" }).notNull().default(false),
+        display: integer("display", { mode: "boolean" }).notNull().default(false),
         hdmi: integer("hdmi", { mode: "boolean" }).notNull().default(false),
         whiteboard: integer("whiteboard", { mode: "boolean" }).notNull().default(false),
         syncedAt: text("synced_at").notNull(),

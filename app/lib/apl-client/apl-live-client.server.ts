@@ -33,10 +33,12 @@ export type SafeResult<Data, Err extends Error = Error> =
       };
 
 /**
- * Describes the amenities available in a library room.
+ * Describes the amenities available in a library room. `display` means the room has a screen to
+ * present on. Upstream never lists the screen itself, only the hookups to it (AirPlay, HDMI,
+ * USB-C), so any one of them implies a screen.
  */
 export type Amenities = {
-    airplay: boolean;
+    display: boolean;
     hdmi: boolean;
     whiteboard: boolean;
 };
@@ -357,7 +359,7 @@ function liveRoomToRow(room: LiveRoom, syncedAt: string): NewRoom {
         floor: room.floor,
         image: room.image,
         published: room.published,
-        airplay: room.amenities.airplay,
+        display: room.amenities.display,
         hdmi: room.amenities.hdmi,
         whiteboard: room.amenities.whiteboard,
         syncedAt,
@@ -374,7 +376,7 @@ function rowToLiveRoom(row: RoomRow): LiveRoom {
         floor: row.floor ?? 1,
         image: row.image ?? "",
         amenities: {
-            airplay: row.airplay,
+            display: row.display,
             hdmi: row.hdmi,
             whiteboard: row.whiteboard,
         },
@@ -658,6 +660,8 @@ function parseBranchDirectory(html: string): LiveBranchDirectoryEntry[] {
     });
 }
 
+const SCREEN_HOOKUP_LABELS = ["AirPlay", "HDMI connection", "USB-C"];
+
 function parseRoomMarkup(markup: string): Omit<LiveRoom, "locationId" | "published"> | undefined {
     const fragment = parseFragment(markup);
     const nodes = walkNodes(fragment);
@@ -689,7 +693,7 @@ function parseRoomMarkup(markup: string): Omit<LiveRoom, "locationId" | "publish
     let floor = 1;
     const amenities: Amenities = {
         whiteboard: false,
-        airplay: false,
+        display: false,
         hdmi: false,
     };
 
@@ -714,8 +718,8 @@ function parseRoomMarkup(markup: string): Omit<LiveRoom, "locationId" | "publish
             amenities.whiteboard = parseYesNo(value);
         }
 
-        if (label === "AirPlay") {
-            amenities.airplay = parseYesNo(value);
+        if (SCREEN_HOOKUP_LABELS.includes(label) && parseYesNo(value)) {
+            amenities.display = true;
         }
 
         if (label === "HDMI connection") {
@@ -969,7 +973,7 @@ async function deriveMeetingRoomInventory(): Promise<MeetingRoomInventory> {
             image: room.image ?? undefined,
             amenities: hasRoomDetails
                 ? {
-                      airplay: room.airplay,
+                      display: room.display,
                       hdmi: room.hdmi,
                       whiteboard: room.whiteboard,
                   }

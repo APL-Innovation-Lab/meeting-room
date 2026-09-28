@@ -142,7 +142,7 @@ async function resolveDeferredSearchData({
         duration:
             Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : undefined,
         amenities: {
-            airplay: searchFilters.display || undefined,
+            display: searchFilters.display || undefined,
             hdmi: searchFilters.hdmi || undefined,
             whiteboard: searchFilters.whiteboard || undefined,
         },

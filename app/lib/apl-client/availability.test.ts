@@ -25,7 +25,7 @@ const carverRoom: LiveRoom = {
     capacity: 4,
     floor: 1,
     image: "",
-    amenities: { airplay: false, hdmi: false, whiteboard: false },
+    amenities: { display: false, hdmi: false, whiteboard: false },
 };
 
 describe("getRoomAvailability — AV-1 weekday is derived from the calendar date, not server TZ", () => {

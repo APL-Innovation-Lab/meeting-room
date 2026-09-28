@@ -138,10 +138,28 @@ describe("apl scraper → normalized tables (slice 2)", () => {
         expect(room.info.id).toBe("100");
         expect(room.branch.name).toBe("George Washington Carver Branch");
         expect(room.info.capacity).toBe(4);
-        expect(room.info.amenities).toEqual({ whiteboard: true, airplay: false, hdmi: true });
+        expect(room.info.amenities).toEqual({ whiteboard: true, display: true, hdmi: true });
         expect(room.info.availableTimes.length).toBeGreaterThan(0);
         expect(room.info.availableTimes[0]).toBe("9:00 AM");
         expect(room.info.availableTimes.at(-1)).toBe("1:00 PM");
+    });
+
+    it("counts any screen hookup as a display, but only an HDMI hookup as HDMI", async () => {
+        const usbcOnlyMarkup =
+            '<div class="room-option option-100"><strong>Study Room A</strong><ul>' +
+            "<li>AirPlay: No</li><li>HDMI connection: No</li><li>USB-C: Yes</li></ul></div>";
+        vi.stubGlobal("fetch", async (input: unknown) =>
+            String(input).includes("html_slrs2025.json")
+                ? json([{ rooms_markup: usbcOnlyMarkup }])
+                : fetchMock(input),
+        );
+
+        const result = await apl.getRooms({ date: new Date("2026-06-22") });
+        expect(result.data?.[0].info.amenities).toEqual({
+            whiteboard: false,
+            display: true,
+            hdmi: false,
+        });
     });
 
     it("getMeetingRooms returns room-level details with duration-qualified start times", async () => {

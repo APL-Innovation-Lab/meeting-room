@@ -28,7 +28,7 @@ const sharedLearningRoom = {
         name: "Shared Learning - 408",
         type: "shared-learning-room" as const,
         capacity: 8,
-        amenities: { airplay: true, hdmi: true, whiteboard: false },
+        amenities: { display: true, hdmi: true, whiteboard: false },
         availableTimes: ["11:00 AM", "11:15 AM"],
         availableDurations: [60, 120],
         date: "2026-07-24",
@@ -133,7 +133,7 @@ describe("review route loader", () => {
             floor: 4,
             capacity: 8,
             amenities: [
-                { label: "AirPlay", icon: "/img/material-icons/airplay.svg" },
+                { label: "Display/Screen", icon: "/img/material-icons/desktop_windows.svg" },
                 { label: "HDMI", icon: "/img/material-icons/settings_input_hdmi.svg" },
             ],
             image: "https://library.austintexas.gov/library/slr-408.jpg",

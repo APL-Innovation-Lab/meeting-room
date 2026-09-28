@@ -22,7 +22,7 @@ const room = (roomId: string, over: Partial<NewRoom> = {}): NewRoom => ({
     kind: "shared-learning-room",
     capacity: 4,
     published: true,
-    airplay: false,
+    display: false,
     hdmi: false,
     whiteboard: false,
     syncedAt: now(),

@@ -125,9 +125,9 @@ export async function resolveReviewSummary(
 
 // Same amenity labels/icons as the search results, so the two pages never disagree.
 const AMENITY_TAGS = [
-    ["airplay", "AirPlay", "/img/material-icons/airplay.svg"],
+    ["display", "Display/Screen", "/img/material-icons/desktop_windows.svg"],
     ["hdmi", "HDMI", "/img/material-icons/settings_input_hdmi.svg"],
-    ["whiteboard", "Whiteboard", "/img/material-icons/desktop_windows.svg"],
+    ["whiteboard", "Whiteboard", "/img/material-icons/border_color.svg"],
 ] as const satisfies ReadonlyArray<readonly [keyof Amenities, string, string]>;
 
 const dateLabelFormatter = new Intl.DateTimeFormat("en-US", {

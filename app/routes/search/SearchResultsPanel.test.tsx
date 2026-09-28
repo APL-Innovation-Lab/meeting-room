@@ -25,7 +25,7 @@ const roomResult = {
     capacity: 4,
     address: "710 W Cesar Chavez St, Austin, TX 78701",
     image: "https://library.austintexas.gov/library/slr-409.jpg",
-    amenities: { airplay: true, hdmi: true, whiteboard: true },
+    amenities: { display: true, hdmi: true, whiteboard: true },
     availableTimes: ["9:00 AM"],
     date: "2026-07-15",
 };
