@@ -102,6 +102,38 @@ describe("SearchResultsPanel", () => {
         expect(markup).not.toContain("Map loading…");
     });
 
+    it("counts the results under each heading", () => {
+        const branchMarkup = renderToStaticMarkup(
+            <MemoryRouter>
+                <SearchResultsPanel
+                    mapboxToken="test-token"
+                    searchData={{
+                        mode: "branches",
+                        searchResults: [branchResult, { ...branchResult, locationId: "194" }],
+                    }}
+                    searchFilters={{ ...searchFilters, location: "all" }}
+                />
+            </MemoryRouter>,
+        );
+        const roomMarkup = renderToStaticMarkup(
+            <MemoryRouter>
+                <SearchResultsPanel
+                    mapboxToken="test-token"
+                    searchData={{
+                        mode: "rooms",
+                        branch: "Central Library",
+                        roomResults: [roomResult],
+                        suggestedAlternativeDays: [],
+                    }}
+                    searchFilters={searchFilters}
+                />
+            </MemoryRouter>,
+        );
+
+        expect(branchMarkup).toContain("2 locations available");
+        expect(roomMarkup).toContain("1 room available");
+    });
+
     it("shows the Figma empty state with four actionable alternative days", () => {
         const markup = renderToStaticMarkup(
             <MemoryRouter initialEntries={["/shared-learning-room"]}>

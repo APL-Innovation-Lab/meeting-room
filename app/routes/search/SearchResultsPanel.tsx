@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { Map as BranchMap } from "~/components/Map";
 import { Spinner } from "~/components/Spinner";
+import { pluralize } from "~/lib/pluralize";
 import { type LngLat } from "~/utils/geo";
 
 import { rankBranchesByDistance, type RankedBranchSearchResult } from "./nearest-branches";
@@ -37,6 +38,28 @@ export namespace SearchResultsPanel {
         searchFilters: SearchFilters;
         userLngLat?: LngLat;
     }
+}
+
+const RESULT_NOUNS = {
+    location: { one: "location", other: "locations" },
+    room: { one: "room", other: "rooms" },
+};
+
+function formatResultCount(count: number, noun: keyof typeof RESULT_NOUNS): string {
+    return `${count} ${pluralize(count, RESULT_NOUNS[noun])} available`;
+}
+
+const RESULT_COUNT_CLASS = "font-sans text-sans-xs text-base-darker";
+
+function DeferredLocationCount({
+    deferredSearchData,
+}: {
+    deferredSearchData: Promise<SearchResultsPanel.DeferredSearchData>;
+}) {
+    const data = use(deferredSearchData);
+    return data.mode === "branches"
+        ? formatResultCount(data.searchResults.length, "location")
+        : null;
 }
 
 function SearchResultsList({
@@ -163,6 +186,18 @@ function BranchSearchResults({
             <h4 className="pt-2 font-bold" aria-level={2}>
                 {heading}
             </h4>
+            {/* The status element outlives each search so screen readers announce the new count. */}
+            <p className={RESULT_COUNT_CLASS} role="status">
+                {deferredSearchData ? (
+                    <Suspense fallback={null}>
+                        <ErrorBoundary fallback={null} resetKeys={[deferredSearchData]}>
+                            <DeferredLocationCount deferredSearchData={deferredSearchData} />
+                        </ErrorBoundary>
+                    </Suspense>
+                ) : (
+                    formatResultCount(branchResults.length, "location")
+                )}
+            </p>
             <div className="grid h-[45rem] grid-cols-2 gap-[1rem] pt-2">
                 {deferredSearchData ? (
                     <>
@@ -269,17 +304,22 @@ function RoomSearchResults({
                 Results for {branch}
             </h2>
             {roomResults.length > 0 ? (
-                <ul className="list-none divide-y divide-base-light p-0">
-                    {roomResults.map((result, index) => (
-                        <li key={result.roomId}>
-                            <RoomSearchResult
-                                filters={searchFilters}
-                                priority={index === 0}
-                                result={result}
-                            />
-                        </li>
-                    ))}
-                </ul>
+                <>
+                    <p className={`pt-2 ${RESULT_COUNT_CLASS}`} role="status">
+                        {formatResultCount(roomResults.length, "room")}
+                    </p>
+                    <ul className="list-none divide-y divide-base-light p-0">
+                        {roomResults.map((result, index) => (
+                            <li key={result.roomId}>
+                                <RoomSearchResult
+                                    filters={searchFilters}
+                                    priority={index === 0}
+                                    result={result}
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                </>
             ) : (
                 <EmptyRoomSearchResults suggestedAlternativeDays={suggestedAlternativeDays} />
             )}
