@@ -1600,9 +1600,19 @@ async function fetchSpecialDates(baseUrl = DEFAULT_BASE_URL): Promise<SpecialDat
         return specialDatesFromRows(await (await repos()).specialDates.list());
     }
 
-    const payload = await fetchJson<unknown>(
-        `${host}/admin/special-dates.json?_format=json&t=${Date.now()}`,
-    );
+    let payload: unknown;
+    try {
+        payload = await fetchJson<unknown>(
+            `${host}/admin/special-dates.json?_format=json&t=${Date.now()}`,
+        );
+    } catch (error) {
+        // Closures are supplementary: the live APL page likewise only warns and keeps searching when
+        // this feed fails, and the feed now sits behind a WAF that answers server requests with 403.
+        // Search with the last synced closures, and back off for a TTL instead of retrying per search.
+        console.warn("APL special dates unavailable; using the last synced closures.", error);
+        await markSynced(source);
+        return specialDatesFromRows(await (await repos()).specialDates.list());
+    }
 
     const closedDates = new Set<string>();
     const earlyClosings = new Map<string, { hour: number; minute: number }>();

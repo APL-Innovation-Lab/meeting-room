@@ -60,6 +60,15 @@ const fetchMock = vi.fn(async (input: unknown) => {
     throw new Error(`unexpected fetch in test: ${url}`);
 });
 
+/** The canned upstream, except the special-dates feed answers with `respond()`. */
+const withSpecialDatesFeed = (respond: () => Response) => async (input: unknown) =>
+    String(input).includes("/admin/special-dates.json") ? respond() : fetchMock(input);
+
+// What the real special-dates feed returns to server requests: an Incapsula WAF block page.
+const WAF_BLOCK_PAGE = "<html>Request unsuccessful. Incapsula incident ID: 0</html>";
+
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
 beforeAll(async () => {
     hoisted.repos = new Repos(await createDatabase(":memory:"));
 });
@@ -72,6 +81,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
 });
 
@@ -163,6 +173,46 @@ describe("apl scraper → normalized tables (slice 2)", () => {
         expect(roomResult.data).toHaveLength(1);
         expect(branchResult.error).toBeUndefined();
         expect(branchResult.data).toHaveProperty("194");
+    });
+
+    it("keeps searching meeting rooms when the special-dates feed is blocked", async () => {
+        vi.stubGlobal(
+            "fetch",
+            withSpecialDatesFeed(() => new Response(WAF_BLOCK_PAGE, { status: 403 })),
+        );
+        const options = { date: new Date("2026-06-22"), duration: 120 };
+
+        const roomResult = await apl.getMeetingRooms({ ...options, location: "Carver Branch" });
+        const branchResult = await apl.getMeetingRoomAvailabilityByLocation(options);
+
+        expect(roomResult.error).toBeUndefined();
+        expect(roomResult.data).toHaveLength(1);
+        expect(branchResult.error).toBeUndefined();
+        expect(branchResult.data).toHaveProperty("194");
+    });
+
+    it("keeps honoring the last synced closures while the special-dates feed is blocked", async () => {
+        const closedMonday = {
+            location: "Carver Branch",
+            date: new Date("2026-06-22"),
+            duration: 120,
+        };
+        vi.stubGlobal(
+            "fetch",
+            withSpecialDatesFeed(() => json([{ field_special_date: "2026-06-22" }])),
+        );
+        expect((await apl.getMeetingRooms(closedMonday)).data).toEqual([]);
+
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(Date.now() + ONE_DAY_MS); // well past the sync TTL
+        vi.stubGlobal(
+            "fetch",
+            withSpecialDatesFeed(() => new Response(WAF_BLOCK_PAGE, { status: 403 })),
+        );
+
+        const result = await apl.getMeetingRooms(closedMonday);
+        expect(result.error).toBeUndefined();
+        expect(result.data).toEqual([]);
     });
 
     it("seeds the static location→path mapping into branches", async () => {
