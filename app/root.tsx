@@ -1,5 +1,5 @@
 import uswdsReact from "@trussworks/react-uswds/lib/index.css?url";
-import { Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from "react-router";
+import { Links, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from "react-router";
 
 import { site } from "~/lib/site";
 import tailwind from "~/styles/tailwind.css?url";
@@ -31,6 +31,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <link rel="apple-touch-icon" href={site.homeScreenIcon} />
                 <link rel="stylesheet" href={tailwind} />
                 <link rel="stylesheet" href={uswdsReact} />
+                <Links />
             </head>
             <body className="mx-auto my-2 max-w-240 bg-base-lightest has-data-wide:max-w-400">
                 {children}
