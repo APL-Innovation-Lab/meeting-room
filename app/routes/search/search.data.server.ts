@@ -1,4 +1,6 @@
 import {
+    parseClockMinutes,
+    toTimeLabel,
     type LibraryRoom,
     type LiveBranchCoordinate,
     type LiveBranchDirectoryEntry,
@@ -20,6 +22,12 @@ export type BranchSearchResult = {
     searchUrl: string;
 };
 
+/** A bookable start ("4:00 PM") and when a booking of the searched duration would end ("6:00 PM"). */
+export type TimeSlot = {
+    start: string;
+    end: string;
+};
+
 export type RoomSearchResult = {
     roomId: string;
     roomKind: LibraryRoom["info"]["type"];
@@ -30,7 +38,7 @@ export type RoomSearchResult = {
     address: string;
     image: string;
     amenities: LibraryRoom["info"]["amenities"];
-    availableTimes: string[];
+    timeSlots: TimeSlot[];
     date: string;
 };
 
@@ -152,9 +160,16 @@ export function createSearchResults(
     return Array.from(grouped.values());
 }
 
+function toTimeSlot(start: string, durationMinutes: number): TimeSlot {
+    // Slot labels come from toTimeLabel, so they always parse.
+    const startMinutes = parseClockMinutes(start)!;
+    return { start, end: toTimeLabel(startMinutes + durationMinutes) };
+}
+
 export function createRoomSearchResults(
     rooms: LibraryRoom[],
     branchResult: BranchSearchResult,
+    durationMinutes: number,
 ): RoomSearchResult[] {
     return rooms.map(room => ({
         roomId: room.info.id,
@@ -166,7 +181,7 @@ export function createRoomSearchResults(
         address: room.branch.address || branchResult.address,
         image: toAbsoluteImagePath(room.branch.image || branchResult.image),
         amenities: room.info.amenities,
-        availableTimes: room.info.availableTimes,
+        timeSlots: room.info.availableTimes.map(start => toTimeSlot(start, durationMinutes)),
         date: room.info.date,
     }));
 }

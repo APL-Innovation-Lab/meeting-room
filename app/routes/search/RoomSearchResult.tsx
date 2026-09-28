@@ -83,18 +83,23 @@ export function RoomSearchResult({ filters, priority = false, result }: RoomSear
             <div>
                 <h4 className="sr-only">Available times for {result.name}</h4>
                 <ul className="grid list-none grid-cols-2 gap-2 p-0 tablet:grid-cols-4">
-                    {result.availableTimes.map(time => {
+                    {result.timeSlots.map(slot => {
                         const reviewParams = new URLSearchParams(baseReviewParams);
-                        reviewParams.set("time", time);
+                        reviewParams.set("time", slot.start);
                         return (
-                            <li key={time}>
+                            <li key={slot.start}>
                                 <Link
                                     className="m-0 inline-flex min-h-12 w-full items-center justify-center bg-transparent px-2 text-center no-underline usa-button usa-button--outline"
                                     prefetch="intent"
                                     to={`/${result.roomKind}/review?${reviewParams}`}
-                                    aria-label={`Select ${time} for ${result.name}`}
+                                    aria-label={`Select ${slot.start} to ${slot.end} for ${result.name}`}
                                 >
-                                    {time}
+                                    <span>
+                                        <span className="whitespace-nowrap">{slot.start}</span>{" "}
+                                        <span className="font-normal whitespace-nowrap opacity-70">
+                                            – {slot.end}
+                                        </span>
+                                    </span>
                                 </Link>
                             </li>
                         );

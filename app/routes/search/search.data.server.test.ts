@@ -98,7 +98,7 @@ describe("search result contracts", () => {
             filters,
         );
 
-        expect(createRoomSearchResults([libraryRoom], branchResult)).toEqual([
+        expect(createRoomSearchResults([libraryRoom], branchResult, 60)).toEqual([
             {
                 roomId: "618",
                 roomKind: "shared-learning-room",
@@ -109,7 +109,10 @@ describe("search result contracts", () => {
                 address: "710 W Cesar Chavez St, Austin, TX 78701",
                 image: "https://library.austintexas.gov/library/slr-618.jpg",
                 amenities: { display: true, hdmi: true, whiteboard: false },
-                availableTimes: ["9:00 AM", "9:15 AM"],
+                timeSlots: [
+                    { start: "9:00 AM", end: "10:00 AM" },
+                    { start: "9:15 AM", end: "10:15 AM" },
+                ],
                 date: "2026-07-15",
             },
         ]);

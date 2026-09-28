@@ -164,7 +164,12 @@ async function resolveDeferredSearchData({
             : await apl.getRooms(searchOptions);
         if (roomsResult.error) throw roomsResult.error;
 
-        const roomResults = createRoomSearchResults(roomsResult.data, selectedBranch);
+        // Without a valid duration the search matched any free 15-min slot.
+        const roomResults = createRoomSearchResults(
+            roomsResult.data,
+            selectedBranch,
+            searchOptions.duration ?? 15,
+        );
         return {
             mode: "rooms",
             branch: selectedBranch.branch,

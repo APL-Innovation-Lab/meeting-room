@@ -26,7 +26,7 @@ const roomResult = {
     address: "710 W Cesar Chavez St, Austin, TX 78701",
     image: "https://library.austintexas.gov/library/slr-409.jpg",
     amenities: { display: true, hdmi: true, whiteboard: true },
-    availableTimes: ["9:00 AM"],
+    timeSlots: [{ start: "9:00 AM", end: "11:00 AM" }],
     date: "2026-07-15",
 };
 
@@ -96,7 +96,9 @@ describe("SearchResultsPanel", () => {
 
         expect(markup).toContain(">Results for Central Library</h2>");
         expect(markup).toContain("Shared Learning - 409");
-        expect(markup).toContain('aria-label="Select 9:00 AM for Shared Learning - 409"');
+        expect(markup).toContain(
+            'aria-label="Select 9:00 AM to 11:00 AM for Shared Learning - 409"',
+        );
         expect(markup).not.toContain("Map loading…");
     });
 

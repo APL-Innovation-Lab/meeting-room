@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as AplClient from "~/lib/apl-client/apl-live-client.server";
+
 const aplMocks = vi.hoisted(() => ({
     getMeetingRoomBranches: vi.fn(),
     getSharedLearningRoomBranches: vi.fn(),
@@ -10,7 +12,10 @@ const aplMocks = vi.hoisted(() => ({
     getRooms: vi.fn(),
 }));
 
-vi.mock("~/lib/apl-client/apl-live-client.server", () => ({ apl: aplMocks }));
+vi.mock("~/lib/apl-client/apl-live-client.server", async importOriginal => ({
+    ...(await importOriginal<typeof AplClient>()),
+    apl: aplMocks,
+}));
 
 import { loader } from "./search";
 
@@ -134,7 +139,7 @@ describe("search route loader", () => {
                 {
                     roomId: "409",
                     name: "Shared Learning - 409",
-                    availableTimes: ["9:00 AM"],
+                    timeSlots: [{ start: "9:00 AM", end: "11:00 AM" }],
                 },
             ],
         });
