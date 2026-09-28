@@ -860,15 +860,15 @@ async function ensureMeetingRoomsSynced(host: string): Promise<void> {
         throw new Error("Could not find meeting-room location selector.");
     }
 
+    const fallbackLocations = knownLocationsMissingFrom(locations);
     const syncedAt = new Date().toISOString();
     const roomRows = parseLocationOptions(html, "edit-meeting-room")
         .map((option): NewRoom | undefined => {
             const parsed = parseMeetingRoomOptionLabel(option.label);
             if (!parsed) return undefined;
-            const normalizedRoom = normalizeMeetingRoomBranchName(parsed.branch);
-            const location = locations.find(loc =>
-                branchNeedleMatches(normalizedRoom, normalizeMeetingRoomBranchName(loc.branch)),
-            );
+            const location =
+                findMeetingRoomLocation(parsed.branch, locations) ??
+                findMeetingRoomLocation(parsed.branch, fallbackLocations);
             if (!location) return undefined;
             return {
                 roomId: option.locationId,
@@ -883,11 +883,47 @@ async function ensureMeetingRoomsSynced(host: string): Promise<void> {
         .filter((value): value is NewRoom => Boolean(value));
 
     const r = await repos();
+    const namedLocationIds = new Set(
+        (await r.branches.list()).filter(branch => branch.name).map(branch => branch.locationId),
+    );
+    // A fallback location keeps any name the SLR scrape already gave it, so a branch's name (and
+    // the `location` search param built from it) doesn't flip between the two scrapes.
+    const unnamedFallbackLocations = fallbackLocations.filter(
+        loc =>
+            !namedLocationIds.has(loc.locationId) &&
+            roomRows.some(row => row.locationId === loc.locationId),
+    );
     await r.branches.upsertNames(
-        locations.map(loc => ({ locationId: loc.locationId, name: loc.branch })),
+        [...locations, ...unnamedFallbackLocations].map(loc => ({
+            locationId: loc.locationId,
+            name: loc.branch,
+        })),
     );
     await r.rooms.replaceByKind("meeting-room", roomRows);
     await markSynced(source);
+}
+
+type MeetingRoomLocation = { locationId: string; branch: string };
+
+/**
+ * APL's meeting-room location picker leaves out some locations its room picker still lists, e.g.
+ * the Austin History Center (183) and its Holt Gallery (780). Its own request-page script still
+ * maps 183 to room 780. Rooms that match no picker location fall back to the locations known here.
+ */
+function knownLocationsMissingFrom(locations: MeetingRoomLocation[]): MeetingRoomLocation[] {
+    return Object.entries(LocationInfoById)
+        .filter(([locationId]) => !locations.some(loc => loc.locationId === locationId))
+        .map(([locationId, info]) => ({ locationId, branch: info.name }));
+}
+
+function findMeetingRoomLocation(
+    roomBranch: string,
+    locations: MeetingRoomLocation[],
+): MeetingRoomLocation | undefined {
+    const normalizedRoom = normalizeMeetingRoomBranchName(roomBranch);
+    return locations.find(loc =>
+        branchNeedleMatches(normalizedRoom, normalizeMeetingRoomBranchName(loc.branch)),
+    );
 }
 
 /** Per-location capacities + room count, derived from the meeting rooms in the table. */

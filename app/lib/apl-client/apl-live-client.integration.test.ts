@@ -44,6 +44,12 @@ const MEETING_REQUEST_HTML =
     '<select id="edit-meeting-room"><option value="">- Select -</option>' +
     '<option value="781">Carver Branch Reading Room - Capacity: 20</option></select>';
 
+// The live picker pair: the room picker lists AHC's Holt Gallery, the location picker omits AHC.
+const MEETING_REQUEST_WITH_UNLISTED_AHC_HTML = MEETING_REQUEST_HTML.replace(
+    '<option value="781">',
+    '<option value="780">AHC Holt Gallery - Capacity: 62</option><option value="781">',
+);
+
 const json = (data: unknown) =>
     new Response(JSON.stringify(data), { headers: { "content-type": "application/json" } });
 const htmlResponse = (body: string) => new Response(body, { status: 200 });
@@ -66,6 +72,12 @@ const withSpecialDatesFeed = (respond: () => Response) => async (input: unknown)
 
 // What the real special-dates feed returns to server requests: an Incapsula WAF block page.
 const WAF_BLOCK_PAGE = "<html>Request unsuccessful. Incapsula incident ID: 0</html>";
+
+/** The canned upstream, except each page whose URL contains a key answers with that HTML. */
+const withRequestPages = (pages: Record<string, string>) => async (input: unknown) => {
+    const page = Object.entries(pages).find(([path]) => String(input).includes(path));
+    return page ? htmlResponse(page[1]) : fetchMock(input);
+};
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -216,6 +228,40 @@ describe("apl scraper → normalized tables (slice 2)", () => {
         const result = await apl.getMeetingRooms(closedMonday);
         expect(result.error).toBeUndefined();
         expect(result.data).toEqual([]);
+    });
+
+    it("assigns a room the location picker leaves out to its known location", async () => {
+        vi.stubGlobal(
+            "fetch",
+            withRequestPages({ "/meeting-rooms/request": MEETING_REQUEST_WITH_UNLISTED_AHC_HTML }),
+        );
+
+        const result = await apl.getMeetingRoomBranches();
+        expect(result.error).toBeUndefined();
+        expect(result.data).toContainEqual({
+            locationId: "183",
+            branch: "Austin History Center",
+            capacities: [62],
+            roomsAvailable: 1,
+        });
+    });
+
+    it("keeps the SLR scrape's name for a fallback meeting-room location", async () => {
+        vi.stubGlobal(
+            "fetch",
+            withRequestPages({
+                "/slr/request":
+                    '<select id="edit-location">' +
+                    '<option value="183">Austin History Center (Faulk Building)</option></select>',
+                "/meeting-rooms/request": MEETING_REQUEST_WITH_UNLISTED_AHC_HTML,
+            }),
+        );
+
+        await apl.getSharedLearningRoomBranches();
+        const result = await apl.getMeetingRoomBranches();
+        expect(result.data?.find(branch => branch.locationId === "183")?.branch).toBe(
+            "Austin History Center (Faulk Building)",
+        );
     });
 
     it("seeds the static location→path mapping into branches", async () => {
