@@ -199,6 +199,32 @@ describe("getMeetingRoomAvailability — AV-4 early closing trims the day instea
     });
 });
 
+describe("booking cutoff — starts before the earliest bookable minute are dropped", () => {
+    const monday = new Date("2026-06-22");
+    const afterTwelveTen = 12 * 60 + 10;
+
+    it("starts shared learning rooms at the next slot after the cutoff and shortens the free run", () => {
+        // Carver Monday runs 9:00–15:00; a 12:10 cutoff leaves 12:15–15:00 (165 min).
+        const a = getRoomAvailability(carverRoom, [], monday, afterTwelveTen);
+        expect(a.availableStartMinutes[0]).toBe(12 * 60 + 15);
+        expect(Math.max(...a.availableDurations)).toBe(165);
+    });
+
+    it("starts meeting rooms at the next slot after the cutoff", () => {
+        const a = getMeetingRoomAvailability("781", [], monday, NO_SPECIAL_DATES, afterTwelveTen);
+        expect(a.availableTimes[0]).toBe("12:15 PM");
+    });
+
+    it("leaves nothing bookable once the cutoff has passed the whole day", () => {
+        const a = getRoomAvailability(carverRoom, [], monday, Number.POSITIVE_INFINITY);
+        expect(a).toEqual({
+            availableStartMinutes: [],
+            availableTimes: [],
+            availableDurations: [],
+        });
+    });
+});
+
 describe("branchNeedleMatches — AV-5 an empty normalized name must not match every branch", () => {
     it("matches identical and substring branch names", () => {
         expect(branchNeedleMatches("carver branch", "carver branch")).toBe(true);

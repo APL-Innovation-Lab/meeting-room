@@ -11,6 +11,7 @@ import type {
     Room as RoomRow,
 } from "./db/schema";
 
+import { earliestBookableMinute } from "./booking-cutoff";
 import { getRepos, type Repos } from "./db/client.server";
 import {
     RoomNotAvailableAtTimeError,
@@ -1255,10 +1256,12 @@ export type RoomAvailability = {
     availableDurations: number[];
 };
 
+/** `earliestStartMinute` drops starts the booking cutoff has passed (see `earliestBookableMinute`). */
 export function getRoomAvailability(
     room: LiveRoom,
     roomReservations: z.infer<typeof ReservationSchema>[],
     date: Date,
+    earliestStartMinute = 0,
 ): RoomAvailability {
     // The searched date is a UTC-midnight Date parsed from a "YYYY-MM-DD" calendar date,
     // and dateIso/reservation fetches are all UTC-based. Use getUTCDay() so the weekday
@@ -1312,7 +1315,7 @@ export function getRoomAvailability(
         const blocked = mergedIntervals.some(
             interval => start < interval.end && end > interval.start,
         );
-        if (!blocked) availableStartMinutes.push(start);
+        if (!blocked && start >= earliestStartMinute) availableStartMinutes.push(start);
     }
 
     const availableDurations = new Set<number>();
@@ -1434,11 +1437,13 @@ function getMeetingRoomOperatingHours(
     return hours;
 }
 
+/** `earliestStartMinute` drops starts the booking cutoff has passed (see `earliestBookableMinute`). */
 export function getMeetingRoomAvailability(
     roomId: string,
     reservations: z.infer<typeof MeetingRoomReservationSchema>[],
     date: Date,
     specialDates: SpecialDates,
+    earliestStartMinute = 0,
 ): RoomAvailability {
     const hours = getMeetingRoomOperatingHours(roomId, date, specialDates);
     if (!hours || hours.opening === null || hours.closing === null) {
@@ -1488,7 +1493,7 @@ export function getMeetingRoomAvailability(
         const blocked = mergedIntervals.some(
             interval => start < interval.end && end > interval.start,
         );
-        if (!blocked) availableStartMinutes.push(start);
+        if (!blocked && start >= earliestStartMinute) availableStartMinutes.push(start);
     }
 
     const availableDurations = new Set<number>();
@@ -1781,6 +1786,11 @@ export const apl = {
         try {
             const date = options.date ?? new Date();
             const dateIso = date.toISOString().split("T")[0];
+            const earliestStart = earliestBookableMinute(
+                "shared-learning-room",
+                dateIso,
+                new Date(),
+            );
             const desiredMinutes = options.time ? toMinutes(options.time) : undefined;
             const desiredDuration = Number.isFinite(options.duration)
                 ? options.duration
@@ -1826,7 +1836,12 @@ export const apl = {
             const roomsWithAvailability = publishedRooms.map(room => {
                 const reservations = reservationsByLocation.get(room.locationId) ?? [];
                 const roomReservations = reservations.filter(res => res.room === room.roomId);
-                const availability = getRoomAvailability(room, roomReservations, date);
+                const availability = getRoomAvailability(
+                    room,
+                    roomReservations,
+                    date,
+                    earliestStart,
+                );
                 const libraryRoom = toLibraryRoom(room, dateIso);
                 return {
                     ...libraryRoom,
@@ -1865,6 +1880,7 @@ export const apl = {
         try {
             const date = options.date ?? new Date();
             const dateIso = date.toISOString().slice(0, 10);
+            const earliestStart = earliestBookableMinute("meeting-room", dateIso, new Date());
             const desiredMinutes = options.time ? toMinutes(options.time) : undefined;
             const desiredDuration = Number.isFinite(options.duration)
                 ? options.duration
@@ -1925,6 +1941,7 @@ export const apl = {
                         conflictingReservations,
                         date,
                         specialDates,
+                        earliestStart,
                     );
                     if (!matchesRequestedSlot(availability, desiredMinutes, desiredDuration)) {
                         continue;
@@ -1968,6 +1985,7 @@ export const apl = {
         try {
             const date = options.date ?? new Date();
             const dateIso = date.toISOString().slice(0, 10);
+            const earliestStart = earliestBookableMinute("meeting-room", dateIso, new Date());
             const desiredMinutes = options.time ? toMinutes(options.time) : undefined;
             const desiredDuration = Number.isFinite(options.duration)
                 ? options.duration
@@ -2050,6 +2068,7 @@ export const apl = {
                         conflictingReservations,
                         date,
                         specialDates,
+                        earliestStart,
                     );
 
                     for (const time of availability.availableTimes) locationTimes.add(time);

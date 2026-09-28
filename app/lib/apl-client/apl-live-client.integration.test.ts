@@ -74,6 +74,10 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+    // The canned searches target Monday 2026-06-22; pin "now" to the week before so the booking
+    // cutoff doesn't treat that day as past.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-15T12:00:00Z"));
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockClear();
     await apl.clearCache(); // reset the scraped read-model between tests
@@ -203,7 +207,6 @@ describe("apl scraper → normalized tables (slice 2)", () => {
         );
         expect((await apl.getMeetingRooms(closedMonday)).data).toEqual([]);
 
-        vi.useFakeTimers({ toFake: ["Date"] });
         vi.setSystemTime(Date.now() + ONE_DAY_MS); // well past the sync TTL
         vi.stubGlobal(
             "fetch",

@@ -124,6 +124,7 @@ export function SearchFiltersForm({
                         key={searchFilters.date || currentDate}
                         defaultValue={searchFilters.date || currentDate}
                         disabled={isInitialLoading}
+                        minDate={currentDate}
                         aria-labelledby="date-label"
                     />
                 </div>
