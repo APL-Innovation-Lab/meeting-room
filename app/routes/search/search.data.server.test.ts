@@ -7,6 +7,7 @@ import type {
 
 import {
     createRoomSearchResults,
+    createSearchFilters,
     createSearchResults,
     type SearchFilters,
 } from "./search.data.server";
@@ -112,5 +113,17 @@ describe("search result contracts", () => {
                 date: "2026-07-15",
             },
         ]);
+    });
+});
+
+describe("createSearchFilters", () => {
+    it.each(["0", "-3", "abc", ""])("drops a people count below one (%j)", people => {
+        const searchParams = new URLSearchParams({ people });
+        expect(createSearchFilters(searchParams, "2026-07-15").people).toBe("");
+    });
+
+    it("keeps a people count of one or more", () => {
+        const searchParams = new URLSearchParams({ people: "1" });
+        expect(createSearchFilters(searchParams, "2026-07-15").people).toBe("1");
     });
 });

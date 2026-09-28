@@ -176,6 +176,11 @@ function parseCheckboxValue(searchParams: URLSearchParams, key: string): boolean
     return value !== null && value !== "false" && value !== "0";
 }
 
+function parsePeopleValue(searchParams: URLSearchParams): string {
+    const people = Number.parseInt(searchParams.get("people") ?? "", 10);
+    return Number.isFinite(people) && people >= 1 ? String(people) : "";
+}
+
 function isRealCalendarDate(year: number, month: number, day: number): boolean {
     if (month < 1 || month > 12 || day < 1 || day > 31) return false;
     const date = new Date(Date.UTC(year, month - 1, day));
@@ -225,7 +230,7 @@ export function createSearchFilters(
         location: searchParams.get("location")?.trim() || "all",
         date: normalizeToIsoDate(searchParams.get("date") ?? "") || fallbackDate,
         duration: searchParams.get("duration")?.trim() || "120",
-        people: searchParams.get("people")?.trim() || "",
+        people: parsePeopleValue(searchParams),
         display: parseCheckboxValue(searchParams, "display"),
         hdmi: parseCheckboxValue(searchParams, "hdmi"),
         whiteboard: parseCheckboxValue(searchParams, "whiteboard"),

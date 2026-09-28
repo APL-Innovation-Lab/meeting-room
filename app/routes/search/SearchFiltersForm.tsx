@@ -159,6 +159,7 @@ export function SearchFiltersForm({
                         id="people"
                         name="people"
                         type="number"
+                        min={1}
                         mask="___"
                         pattern="\d{3}"
                         defaultValue={searchFilters.people}
