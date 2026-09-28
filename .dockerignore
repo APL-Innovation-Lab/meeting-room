@@ -16,6 +16,9 @@
 !tsconfig.json
 !tailwind.config.ts
 !.env.schema
+# Tailwind's source detection skips .gitignore'd paths. Without it, the server build also scans
+# the fresh build/client output, so SSR and client emit differently hashed CSS and hydration fails.
+!.gitignore
 
 # Tests never ship in the image; keep them out of the context so test-only edits
 # don't invalidate the build layer cache.
