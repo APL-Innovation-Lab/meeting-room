@@ -425,7 +425,11 @@ function ReviewRoomSummaryView({ summary }: { summary: ReviewRoomSummary }) {
                 </div>
             </div>
 
-            <img className="h-full w-62 object-cover" alt="" src={summary.image} />
+            <img
+                className="h-full w-62 object-cover"
+                alt={site.altText.roomPhoto(summary.name, summary.branch)}
+                src={summary.image}
+            />
         </div>
     );
 }

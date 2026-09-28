@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { pluralize } from "~/lib/pluralize";
+import { site } from "~/lib/site";
 
 export namespace SearchResult {
     export interface Props {
@@ -28,7 +29,7 @@ export function SearchResult(props: SearchResult.Props) {
         <li className="flex w-full gap-[1rem] not-last:pb-2">
             <img
                 className="size-25 object-cover"
-                alt={`${props.branch} branch`}
+                alt={site.altText.branchPhoto(props.branch)}
                 height={100}
                 src={props.image}
                 width={100}

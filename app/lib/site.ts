@@ -26,4 +26,8 @@ export const site = {
                 },
             ] satisfies Breadcrumbs.Item[],
     },
+    altText: {
+        branchPhoto: (branch: string) => `Exterior of ${branch}`,
+        roomPhoto: (room: string, branch: string) => `${room} at ${branch}`,
+    },
 };

@@ -1,6 +1,8 @@
 import { Tag } from "@trussworks/react-uswds";
 import { Link } from "react-router";
 
+import { site } from "~/lib/site";
+
 import {
     type RoomSearchResult as RoomSearchResultData,
     type SearchFilters,
@@ -38,7 +40,7 @@ export function RoomSearchResult({ filters, priority = false, result }: RoomSear
             <header className="flex flex-col gap-3 mobile-lg:flex-row">
                 <img
                     className="aspect-4/3 w-full object-cover mobile-lg:w-40 mobile-lg:shrink-0"
-                    alt={`${result.name} at ${result.branch}`}
+                    alt={site.altText.roomPhoto(result.name, result.branch)}
                     decoding="async"
                     fetchPriority={priority ? "high" : "low"}
                     height={120}
