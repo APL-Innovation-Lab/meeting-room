@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-09-27
+
+- Fixed meeting-room searches failing with "Could not load room availability right now." The upstream special-dates feed (`/admin/special-dates.json`, holiday closures and early closings) now sits behind an Incapsula WAF that answers server requests with 403, and `fetchSpecialDates` threw on it, failing every meeting-room availability lookup. The feed is now treated as supplementary, the way the live APL page treats it: a failed request logs a warning, the search runs with the last synced closures, and the next retry waits one sync TTL.
+- Fixed the missing branch pins on the search map in production. The root layout never rendered `<Links />`, so production builds dropped route-module CSS, including the `mapbox-gl.css` the search route bundles, and the markers rendered unpositioned below the map. Dev was unaffected because Vite injects CSS from JS.
+- Fixed the hydration failure (minified React error #418) on every deployed page. The deny-by-default `.dockerignore` left out `.gitignore`, so Tailwind's source detection in the Docker server build also scanned the fresh `build/client` output and emitted a differently hashed `tailwind.css` than the client build. The SSR `<link>` then didn't match the client's, and React re-rendered the whole document on the client. `.gitignore` now ships in the build context.
+
 ## 2026-09-07
 
 - Added current-location sharing to both search pages (#59), following the "No Current Location Flow" Figma frame: a "Share Current Location for Distance" link now sits opposite the breadcrumbs, clicking it raises the browser's own permission prompt, and an accepted prompt sorts "All Available Locations" nearest-first, labels every branch with its distance in miles, and marks the visitor's position on the branch map. The link then reads "Current Location: <ZIP>".
