@@ -21,7 +21,6 @@ export function EnableLocationModal({ modalRef }: { modalRef: RefObject<ModalRef
             className="text-left"
             id={ENABLE_LOCATION_MODAL_ID}
             ref={modalRef}
-            renderToPortal={false}
             aria-labelledby={`${ENABLE_LOCATION_MODAL_ID}-heading`}
         >
             <div className="flex flex-col items-center">

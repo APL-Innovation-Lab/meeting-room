@@ -56,7 +56,6 @@ export function ChangeLocationModal({
         <Modal
             id={CHANGE_LOCATION_MODAL_ID}
             ref={modalRef}
-            renderToPortal={false}
             aria-labelledby={`${CHANGE_LOCATION_MODAL_ID}-heading`}
         >
             <ModalHeading className="sr-only" id={`${CHANGE_LOCATION_MODAL_ID}-heading`}>
@@ -88,7 +87,7 @@ export function ChangeLocationModal({
                     }}
                 >
                     <NearMeIcon />
-                    Use Current Location
+                    Use My Location
                 </Button>
                 <ModalFooter className="flex items-center gap-[1rem]">
                     <Button className="m-0" type="submit" disabled={isLocating}>

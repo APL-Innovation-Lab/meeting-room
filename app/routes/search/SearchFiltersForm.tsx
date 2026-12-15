@@ -6,7 +6,7 @@ import {
     Select,
     TextInputMask,
 } from "@trussworks/react-uswds";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Form, useLocation, useNavigation } from "react-router";
 
 import { Spinner } from "~/components/Spinner";
@@ -20,6 +20,8 @@ export namespace SearchFiltersForm {
         currentDate: string;
         locationOptions: LocationOption[];
         searchFilters: SearchFilters;
+        /** Shown only while searching all locations, the one list ranked by distance. */
+        currentLocationLink: ReactNode;
         isInitialLoading?: boolean;
     }
 }
@@ -28,6 +30,7 @@ export function SearchFiltersForm({
     currentDate,
     locationOptions,
     searchFilters,
+    currentLocationLink,
     isInitialLoading = false,
 }: SearchFiltersForm.Props) {
     const navigation = useNavigation();
@@ -91,9 +94,12 @@ export function SearchFiltersForm({
             aria-busy={isInitialLoading || undefined}
         >
             <div className="w-full">
-                <Label className="font-bold" id="location-label" htmlFor="location">
-                    Location
-                </Label>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-x-[1rem]">
+                    <Label className="mt-0 font-bold" id="location-label" htmlFor="location">
+                        Location
+                    </Label>
+                    {searchFilters.location === "all" ? currentLocationLink : null}
+                </div>
                 <Select
                     className="max-w-none"
                     id="location"
