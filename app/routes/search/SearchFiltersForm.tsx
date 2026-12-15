@@ -12,6 +12,8 @@ import { Form, useLocation, useNavigation } from "react-router";
 import { Spinner } from "~/components/Spinner";
 
 import { type LocationOption, type SearchFilters } from "./search.data.server";
+import { StartTimeSelect } from "./StartTimeSelect";
+import { useDraft } from "./useDraft";
 
 const MIN_LOADING_STATE_MS = 500;
 
@@ -19,6 +21,8 @@ export namespace SearchFiltersForm {
     export interface Props {
         currentDate: string;
         locationOptions: LocationOption[];
+        /** The starts offered while "All Available Locations" is selected. */
+        anyLocationStartTimes: string[];
         searchFilters: SearchFilters;
         isInitialLoading?: boolean;
     }
@@ -27,9 +31,16 @@ export namespace SearchFiltersForm {
 export function SearchFiltersForm({
     currentDate,
     locationOptions,
+    anyLocationStartTimes,
     searchFilters,
     isInitialLoading = false,
 }: SearchFiltersForm.Props) {
+    const [selectedLocation, setSelectedLocation] = useDraft(searchFilters.location);
+    const [startTime, setStartTime] = useDraft(searchFilters.startTime);
+    const startTimes = isInitialLoading
+        ? [searchFilters.startTime].filter(Boolean)
+        : (locationOptions.find(option => option.value === selectedLocation)?.startTimes ??
+          anyLocationStartTimes);
     const navigation = useNavigation();
     const location = useLocation();
     const isSearchLoading =
@@ -100,6 +111,7 @@ export function SearchFiltersForm({
                     name="location"
                     key={`${isInitialLoading ? "loading" : "ready"}:${searchFilters.location}`}
                     defaultValue={searchFilters.location}
+                    onChange={event => setSelectedLocation(event.target.value)}
                     disabled={isInitialLoading}
                 >
                     <option value="all">
@@ -128,6 +140,13 @@ export function SearchFiltersForm({
                         aria-labelledby="date-label"
                     />
                 </div>
+
+                <StartTimeSelect
+                    startTimes={startTimes}
+                    value={startTime}
+                    onChange={setStartTime}
+                    disabled={isInitialLoading}
+                />
 
                 <div>
                     <Label className="font-bold" id="duration-label" htmlFor="duration">

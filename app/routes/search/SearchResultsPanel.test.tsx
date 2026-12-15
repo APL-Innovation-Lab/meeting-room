@@ -9,6 +9,7 @@ const unresolvedSearchData = new Promise<SearchResultsPanel.DeferredSearchData>(
 const searchFilters = {
     location: "Central Library",
     date: "2026-07-15",
+    startTime: "",
     duration: "120",
     people: "",
     display: false,

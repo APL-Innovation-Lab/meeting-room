@@ -6,15 +6,19 @@ import type {
 } from "~/lib/apl-client/apl-live-client.server";
 
 import {
+    createLocationOptions,
     createRoomSearchResults,
     createSearchFilters,
+    createSearchParams,
     createSearchResults,
+    listStartTimesAcrossLocations,
     type SearchFilters,
 } from "./search.data.server";
 
 const filters: SearchFilters = {
     location: "all",
     date: "2026-07-15",
+    startTime: "",
     duration: "120",
     people: "4",
     display: true,
@@ -128,5 +132,51 @@ describe("createSearchFilters", () => {
     it("keeps a people count of one or more", () => {
         const searchParams = new URLSearchParams({ people: "1" });
         expect(createSearchFilters(searchParams, "2026-07-15").people).toBe("1");
+    });
+
+    it.each([
+        ["4:15 PM", "4:15 PM"],
+        ["16:15", "4:15 PM"],
+        ["12:00 am", "12:00 AM"],
+    ])("reads start time %j as the slot label %j", (startTime, expected) => {
+        const searchParams = new URLSearchParams({ startTime });
+        expect(createSearchFilters(searchParams, "2026-07-15").startTime).toBe(expected);
+    });
+
+    it.each(["", "4:10 PM", "25:00", "soon"])("treats start time %j as any start", startTime => {
+        const searchParams = new URLSearchParams({ startTime });
+        expect(createSearchFilters(searchParams, "2026-07-15").startTime).toBe("");
+    });
+
+    it("round-trips a start time through the search URL", () => {
+        const searchParams = createSearchParams({ ...filters, startTime: "4:15 PM" });
+        expect(createSearchFilters(searchParams, "2026-07-15").startTime).toBe("4:15 PM");
+    });
+});
+
+describe("start time options", () => {
+    const startMinutesByLocation = { "194": [540, 555, 720], "3939": [555, 1185] };
+
+    it("lists a location's starts as chronological slot labels", () => {
+        const [option] = createLocationOptions(
+            createSearchResults(
+                [{ ...branch, locationId: "194" }],
+                [],
+                [],
+                "shared-learning-room",
+                filters,
+            ),
+            startMinutesByLocation,
+        );
+        expect(option.startTimes).toEqual(["9:00 AM", "9:15 AM", "12:00 PM"]);
+    });
+
+    it("merges every location's starts in time order, not label order", () => {
+        expect(listStartTimesAcrossLocations(startMinutesByLocation)).toEqual([
+            "9:00 AM",
+            "9:15 AM",
+            "12:00 PM",
+            "7:45 PM",
+        ]);
     });
 });

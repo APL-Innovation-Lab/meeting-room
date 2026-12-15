@@ -28,6 +28,7 @@ export function RoomSearchResult({ filters, priority = false, result }: RoomSear
     baseReviewParams.set("roomId", result.roomId);
     baseReviewParams.set("location", filters.location);
     baseReviewParams.set("date", result.date);
+    if (filters.startTime) baseReviewParams.set("startTime", filters.startTime);
     baseReviewParams.set("time", "");
     baseReviewParams.set("duration", filters.duration);
     if (filters.people) baseReviewParams.set("people", filters.people);

@@ -46,11 +46,15 @@ export type LocationOption = {
     locationId: string;
     value: string;
     label: string;
+    /** Every start the location's rooms could offer, as chronological slot labels ("4:15 PM"). */
+    startTimes: string[];
 };
 
 export type SearchFilters = {
     location: string;
     date: string;
+    /** A slot label ("4:15 PM"), or "" for any start. */
+    startTime: string;
     duration: string;
     people: string;
     display: boolean;
@@ -71,6 +75,7 @@ export function createSearchParams(
     const searchParams = new URLSearchParams();
     searchParams.set("location", filters.location);
     searchParams.set("date", date);
+    if (filters.startTime) searchParams.set("startTime", filters.startTime);
     searchParams.set("duration", filters.duration);
     if (filters.people) searchParams.set("people", filters.people);
     if (filters.display) searchParams.set("display", "on");
@@ -196,6 +201,11 @@ function parsePeopleValue(searchParams: URLSearchParams): string {
     return Number.isFinite(people) && people >= 1 ? String(people) : "";
 }
 
+function parseStartTimeValue(searchParams: URLSearchParams): string {
+    const minutes = parseClockMinutes(searchParams.get("startTime") ?? "");
+    return minutes !== undefined && minutes % 15 === 0 ? toTimeLabel(minutes) : "";
+}
+
 function isRealCalendarDate(year: number, month: number, day: number): boolean {
     if (month < 1 || month > 12 || day < 1 || day > 31) return false;
     const date = new Date(Date.UTC(year, month - 1, day));
@@ -244,6 +254,7 @@ export function createSearchFilters(
     return {
         location: searchParams.get("location")?.trim() || "all",
         date: normalizeToIsoDate(searchParams.get("date") ?? "") || fallbackDate,
+        startTime: parseStartTimeValue(searchParams),
         duration: searchParams.get("duration")?.trim() || "120",
         people: parsePeopleValue(searchParams),
         display: parseCheckboxValue(searchParams, "display"),
@@ -273,10 +284,24 @@ export function filterSearchResults(
     return filtered;
 }
 
-export function createLocationOptions(searchResults: BranchSearchResult[]): LocationOption[] {
+export function createLocationOptions(
+    searchResults: BranchSearchResult[],
+    startMinutesByLocation: Record<string, number[]>,
+): LocationOption[] {
     return searchResults.map(result => ({
         locationId: result.locationId,
         value: result.branch,
         label: formatLocationOptionLabel(result),
+        startTimes: (startMinutesByLocation[result.locationId] ?? []).map(toTimeLabel),
     }));
+}
+
+/** The starts any location could offer, for searches across all locations. */
+export function listStartTimesAcrossLocations(
+    startMinutesByLocation: Record<string, number[]>,
+): string[] {
+    const starts = new Set(Object.values(startMinutesByLocation).flat());
+    return Array.from(starts)
+        .sort((a, b) => a - b)
+        .map(toTimeLabel);
 }
