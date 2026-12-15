@@ -7,7 +7,11 @@ import { Spinner } from "~/components/Spinner";
 import { pluralize } from "~/lib/pluralize";
 import { type LngLat } from "~/utils/geo";
 
-import { rankBranchesByDistance, type RankedBranchSearchResult } from "./nearest-branches";
+import {
+    branchMapPins,
+    numberBranchResults,
+    type NumberedBranchSearchResult,
+} from "./numbered-branches";
 import { RoomSearchResult } from "./RoomSearchResult";
 import {
     type BranchSearchResult,
@@ -62,26 +66,16 @@ function DeferredLocationCount({
         : null;
 }
 
-function SearchResultsList({
-    searchResults,
-    userLngLat,
-}: {
-    searchResults: BranchSearchResult[];
-    userLngLat?: LngLat;
-}) {
-    const rankedResults: RankedBranchSearchResult[] = userLngLat
-        ? rankBranchesByDistance(searchResults, userLngLat)
-        : searchResults;
-
+function SearchResultsList({ numberedResults }: { numberedResults: NumberedBranchSearchResult[] }) {
     return (
         <ul className="flex flex-col gap-[1rem] divide-y divide-base-light overflow-scroll">
-            {rankedResults.map((result, index) => (
+            {numberedResults.map(result => (
                 <SearchResult
                     address={result.address}
                     branch={result.branch}
                     distanceInMiles={result.distanceInMiles}
                     image={result.image}
-                    index={index + 1}
+                    index={result.number}
                     key={result.locationId}
                     maxAvailableDuration={result.maxAvailableDuration}
                     roomsAvailable={result.roomsAvailable}
@@ -101,7 +95,7 @@ function DeferredSearchResultsList({
 }) {
     const data = use(deferredSearchData);
     return data.mode === "branches" ? (
-        <SearchResultsList searchResults={data.searchResults} userLngLat={userLngLat} />
+        <SearchResultsList numberedResults={numberBranchResults(data.searchResults, userLngLat)} />
     ) : null;
 }
 
@@ -114,24 +108,18 @@ function DeferredBranchMap({
     mapboxToken: string;
     userLngLat?: LngLat;
 }) {
-    const [branchLngLats, setBranchLngLats] = useState<LngLat[]>([]);
+    const [searchResults, setSearchResults] = useState<BranchSearchResult[]>([]);
 
     useEffect(() => {
         let isCancelled = false;
-        setBranchLngLats([]);
+        setSearchResults([]);
 
         deferredSearchData
             .then(data => {
-                if (!isCancelled && data.mode === "branches") {
-                    setBranchLngLats(
-                        data.searchResults
-                            .map(result => result.lngLat)
-                            .filter((lngLat): lngLat is LngLat => Boolean(lngLat)),
-                    );
-                }
+                if (!isCancelled && data.mode === "branches") setSearchResults(data.searchResults);
             })
             .catch(() => {
-                if (!isCancelled) setBranchLngLats([]);
+                if (!isCancelled) setSearchResults([]);
             });
 
         return () => {
@@ -142,10 +130,34 @@ function DeferredBranchMap({
     return (
         <BranchMap
             className="h-full w-full"
-            branchLngLats={branchLngLats}
+            pins={branchMapPins(numberBranchResults(searchResults, userLngLat))}
             token={mapboxToken}
             userLngLat={userLngLat}
         />
+    );
+}
+
+function ResolvedBranchSearchResults({
+    mapboxToken,
+    searchResults,
+    userLngLat,
+}: {
+    mapboxToken: string;
+    searchResults: BranchSearchResult[];
+    userLngLat?: LngLat;
+}) {
+    const numberedResults = numberBranchResults(searchResults, userLngLat);
+
+    return (
+        <>
+            <SearchResultsList numberedResults={numberedResults} />
+            <BranchMap
+                className="h-full w-full"
+                pins={branchMapPins(numberedResults)}
+                token={mapboxToken}
+                userLngLat={userLngLat}
+            />
+        </>
     );
 }
 
@@ -219,17 +231,11 @@ function BranchSearchResults({
                         />
                     </>
                 ) : (
-                    <>
-                        <SearchResultsList searchResults={branchResults} userLngLat={userLngLat} />
-                        <BranchMap
-                            className="h-full w-full"
-                            branchLngLats={branchResults
-                                .map(result => result.lngLat)
-                                .filter((lngLat): lngLat is LngLat => Boolean(lngLat))}
-                            token={mapboxToken}
-                            userLngLat={userLngLat}
-                        />
-                    </>
+                    <ResolvedBranchSearchResults
+                        mapboxToken={mapboxToken}
+                        searchResults={branchResults}
+                        userLngLat={userLngLat}
+                    />
                 )}
             </div>
         </div>
