@@ -1623,6 +1623,88 @@ export function getAvailableTimesForDuration(
         return true;
     });
 }
+
+/** How long a booking starting at `startMinute` can run before it reaches a reservation or closing. */
+export function getAvailableDurationsFrom(
+    availability: RoomAvailability,
+    startMinute: number,
+): number[] {
+    const freeStarts = new Set(availability.availableStartMinutes);
+    const durations: number[] = [];
+    for (let slot = startMinute; freeStarts.has(slot); slot += 15) {
+        durations.push(slot + 15 - startMinute);
+    }
+    return durations;
+}
+
+/**
+ * The starts and durations a room offers a search. A requested start narrows both to that start, so
+ * a branch's "up to" duration describes the searched time rather than the longest run that day.
+ */
+export function getOfferedAvailability(
+    availability: RoomAvailability,
+    desiredMinutes: number | undefined,
+    desiredDuration: number | undefined,
+): Pick<LibraryRoom["info"], "availableTimes" | "availableDurations"> {
+    const availableTimes = getAvailableTimesForDuration(availability, desiredDuration);
+    if (desiredMinutes === undefined) {
+        return { availableTimes, availableDurations: availability.availableDurations };
+    }
+
+    const requestedTime = toTimeLabel(desiredMinutes);
+    return {
+        availableTimes: availableTimes.filter(time => time === requestedTime),
+        availableDurations: getAvailableDurationsFrom(availability, desiredMinutes),
+    };
+}
+
+const NO_SPECIAL_DATES: SpecialDates = { closedDates: new Set(), earlyClosings: new Map() };
+
+/** One room's free starts on a given day. */
+type DailyStartMinutes = (date: Date) => number[];
+
+/**
+ * Every start the rooms could offer in the week from `from`, going by opening hours alone: no
+ * reservations, closures, or booking cutoff. A week covers each weekday's hours.
+ */
+export function getWeeklyStartMinutes(rooms: DailyStartMinutes[], from: Date): number[] {
+    const starts = new Set<number>();
+    for (let day = 0; day < 7; day++) {
+        const date = new Date(
+            Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate() + day),
+        );
+        for (const startMinutesOn of rooms) {
+            for (const start of startMinutesOn(date)) starts.add(start);
+        }
+    }
+    return Array.from(starts).sort((a, b) => a - b);
+}
+
+async function listRoomStartSchedules(
+    roomKind: LibraryRoom["info"]["type"],
+    baseUrl: string,
+): Promise<Array<{ locationId: string; startMinutesOn: DailyStartMinutes }>> {
+    if (roomKind === "meeting-room") {
+        const inventory = await fetchMeetingRoomInventory(baseUrl);
+        return Object.entries(inventory.roomsByLocation).flatMap(([locationId, rooms]) =>
+            rooms.map(room => ({
+                locationId,
+                startMinutesOn: (date: Date) =>
+                    getMeetingRoomAvailability(room.roomId, [], date, NO_SPECIAL_DATES)
+                        .availableStartMinutes,
+            })),
+        );
+    }
+
+    return (await fetchLiveRooms(baseUrl))
+        .filter(room => room.published)
+        .map(room => ({
+            locationId: room.locationId,
+            startMinutesOn: (date: Date) =>
+                getRoomAvailability(room, [], date).availableStartMinutes,
+        }));
+}
+
 async function fetchReservationsForDateByLocation(
     baseUrl: string,
     dateIso: string,
@@ -1792,9 +1874,8 @@ function toLibraryRoom(room: LiveRoom, targetDateIso: string): LibraryRoom {
 function toMeetingLibraryRoom(
     locationId: string,
     room: MeetingRoomInventoryRoom,
-    availability: RoomAvailability,
+    offered: Pick<LibraryRoom["info"], "availableTimes" | "availableDurations">,
     targetDateIso: string,
-    desiredDuration?: number,
 ): LibraryRoom {
     const location = LocationInfoById[locationId as LocationId];
 
@@ -1811,8 +1892,7 @@ function toMeetingLibraryRoom(
             type: "meeting-room",
             capacity: room.capacity,
             amenities: room.amenities,
-            availableTimes: getAvailableTimesForDuration(availability, desiredDuration),
-            availableDurations: availability.availableDurations,
+            ...offered,
             date: targetDateIso,
         },
     };
@@ -1887,8 +1967,7 @@ export const apl = {
                     ...libraryRoom,
                     info: {
                         ...libraryRoom.info,
-                        availableTimes: getAvailableTimesForDuration(availability, desiredDuration),
-                        availableDurations: availability.availableDurations,
+                        ...getOfferedAvailability(availability, desiredMinutes, desiredDuration),
                     },
                     _availability: availability,
                     _roomReservations: roomReservations,
@@ -1991,9 +2070,8 @@ export const apl = {
                         toMeetingLibraryRoom(
                             locationId,
                             room,
-                            availability,
+                            getOfferedAvailability(availability, desiredMinutes, desiredDuration),
                             dateIso,
-                            desiredDuration,
                         ),
                     );
                 }
@@ -2111,8 +2189,9 @@ export const apl = {
                         earliestStart,
                     );
 
-                    for (const time of availability.availableTimes) locationTimes.add(time);
-                    for (const duration of availability.availableDurations) {
+                    const offered = getOfferedAvailability(availability, desiredMinutes, undefined);
+                    for (const time of offered.availableTimes) locationTimes.add(time);
+                    for (const duration of offered.availableDurations) {
                         locationDurations.add(duration);
                     }
 
@@ -2243,6 +2322,37 @@ export const apl = {
         await r.branchCoordinates.replaceAll([]);
         await r.specialDates.replaceAll([]);
         await r.syncState.clear();
+    },
+
+    /** The starts each location's rooms could offer over a week, from opening hours alone. */
+    async getStartMinutesByLocation(
+        roomKind: LibraryRoom["info"]["type"],
+        baseUrl = DEFAULT_BASE_URL,
+    ): Promise<SafeResult<Record<string, number[]>>> {
+        try {
+            const now = new Date();
+            const schedulesByLocation = Map.groupBy(
+                await listRoomStartSchedules(roomKind, baseUrl),
+                schedule => schedule.locationId,
+            );
+            return {
+                data: Object.fromEntries(
+                    Array.from(schedulesByLocation, ([locationId, schedules]) => [
+                        locationId,
+                        getWeeklyStartMinutes(
+                            schedules.map(schedule => schedule.startMinutesOn),
+                            now,
+                        ),
+                    ]),
+                ),
+                error: undefined,
+            };
+        } catch (error: unknown) {
+            return {
+                data: undefined,
+                error: error instanceof Error ? error : new Error(String(error)),
+            };
+        }
     },
 
     async getMeetingRoomBranches(
