@@ -78,6 +78,30 @@ describe("SearchResultsPanel", () => {
         expect(markup).toContain('class="grid h-[45rem] grid-cols-2 gap-[1rem] pt-2"');
     });
 
+    it("numbers the branch list nearest first once the visitor shares a location", () => {
+        const carverResult = {
+            ...branchResult,
+            locationId: "3947",
+            branch: "Carver Branch",
+            lngLat: [-97.7183, 30.2685] as [number, number],
+        };
+        const markup = renderToStaticMarkup(
+            <MemoryRouter>
+                <SearchResultsPanel
+                    mapboxToken="test-token"
+                    searchData={{ mode: "branches", searchResults: [branchResult, carverResult] }}
+                    searchFilters={{ ...searchFilters, location: "all" }}
+                    userLngLat={[-97.7186, 30.269]}
+                />
+            </MemoryRouter>,
+        );
+        const listedBranches = [
+            ...markup.replaceAll("<!-- -->", "").matchAll(/<h4 aria-level="3">([^<]+)<\/h4>/g),
+        ].map(match => match[1]);
+
+        expect(listedBranches).toEqual(["1. Carver Branch", "2. Central Library"]);
+    });
+
     it("replaces branch summaries and the map with full-width room results", () => {
         const markup = renderToStaticMarkup(
             <MemoryRouter>
