@@ -7,7 +7,9 @@ import {
     dateIsoFromIsoDateTime,
     getMeetingRoomAvailability,
     getAvailableTimesForDuration,
+    getOfferedAvailability,
     getRoomAvailability,
+    getWeeklyStartMinutes,
     matchesRequestedSlot,
     parseClockMinutes,
     type LiveRoom,
@@ -105,6 +107,46 @@ describe("getAvailableTimesForDuration", () => {
 
     it("keeps every available start when no duration is requested", () => {
         expect(getAvailableTimesForDuration(availability)).toEqual(availability.availableTimes);
+    });
+});
+
+describe("getOfferedAvailability — a requested start time", () => {
+    // Free 9:00–9:45, booked 9:45–10:00, free 10:00–10:30.
+    const availability: RoomAvailability = {
+        availableStartMinutes: [540, 555, 570, 600, 615],
+        availableTimes: ["9:00 AM", "9:15 AM", "9:30 AM", "10:00 AM", "10:15 AM"],
+        availableDurations: [15, 30, 45],
+    };
+
+    it("offers only the requested start, not the starts after it", () => {
+        expect(getOfferedAvailability(availability, 555, 30).availableTimes).toEqual(["9:15 AM"]);
+    });
+
+    it("offers durations that run from the requested start until the room is taken", () => {
+        expect(getOfferedAvailability(availability, 555, 30).availableDurations).toEqual([15, 30]);
+    });
+
+    it("keeps the whole day's starts and durations without a requested start", () => {
+        expect(getOfferedAvailability(availability, undefined, 30)).toEqual({
+            availableTimes: ["9:00 AM", "9:15 AM", "10:00 AM"],
+            availableDurations: [15, 30, 45],
+        });
+    });
+});
+
+describe("getWeeklyStartMinutes", () => {
+    it("merges each weekday's opening hours into one chronological quarter-hour list", () => {
+        // Carver closes at 15:00 on Mondays but 20:00 on Tuesdays and is closed on Sundays.
+        const starts = getWeeklyStartMinutes(
+            [date => getRoomAvailability(carverRoom, [], date).availableStartMinutes],
+            new Date("2026-06-21"),
+        );
+
+        expect(starts[0]).toBe(9 * 60);
+        expect(starts.at(-1)).toBe(20 * 60 - 15);
+        expect(
+            starts.every((start, index) => index === 0 || start - starts[index - 1] === 15),
+        ).toBe(true);
     });
 });
 

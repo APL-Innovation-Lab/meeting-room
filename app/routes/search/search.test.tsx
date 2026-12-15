@@ -10,6 +10,7 @@ const aplMocks = vi.hoisted(() => ({
     getMeetingRoomAvailabilityByLocation: vi.fn(),
     getMeetingRooms: vi.fn(),
     getRooms: vi.fn(),
+    getStartMinutesByLocation: vi.fn(),
 }));
 
 vi.mock("~/lib/apl-client/apl-live-client.server", async importOriginal => ({
@@ -74,6 +75,10 @@ function mockResolvedMetadata(kind: "meeting-room" | "shared-learning-room") {
     branchMethod.mockResolvedValue({ data: [branch], error: undefined });
     aplMocks.getBranchDirectory.mockResolvedValue({ data: branchDirectory, error: undefined });
     aplMocks.getBranchCoordinates.mockResolvedValue({ data: [], error: undefined });
+    aplMocks.getStartMinutesByLocation.mockResolvedValue({
+        data: { [branch.locationId]: [540, 555] },
+        error: undefined,
+    });
 }
 
 beforeEach(() => {
@@ -85,6 +90,7 @@ beforeEach(() => {
     aplMocks.getMeetingRooms.mockReturnValue(unresolved());
     aplMocks.getMeetingRoomAvailabilityByLocation.mockReturnValue(unresolved());
     aplMocks.getRooms.mockReturnValue(unresolved());
+    aplMocks.getStartMinutesByLocation.mockReturnValue(unresolved());
 });
 
 describe("search route loader", () => {
@@ -145,7 +151,7 @@ describe("search route loader", () => {
         });
     });
 
-    it("returns the next four matching days when a branch has no rooms", async () => {
+    it("returns the next four matching days, keeping the start time, when a branch has no rooms", async () => {
         mockResolvedMetadata("shared-learning-room");
         const selectedDate = austinDateFormatter.format(new Date());
         const expectedDates = [1, 2, 3, 4].map(days => addIsoDays(selectedDate, days));
@@ -157,7 +163,7 @@ describe("search route loader", () => {
         const loaderData = await loader({
             params: { roomKind: "shared-learning-room" },
             url: new URL(
-                `http://localhost/shared-learning-room?location=Central+Library&date=${selectedDate}&duration=120&people=4&display=on&whiteboard=on`,
+                `http://localhost/shared-learning-room?location=Central+Library&date=${selectedDate}&startTime=9%3A00+AM&duration=120&people=4&display=on&whiteboard=on`,
             ),
         } as never);
         const searchPageData = await loaderData.searchPageData;
@@ -167,16 +173,41 @@ describe("search route loader", () => {
         expect(result.roomResults).toEqual([]);
         expect(result.suggestedAlternativeDays.map(day => day.date)).toEqual(expectedDates);
         expect(result.suggestedAlternativeDays).toHaveLength(4);
+        for (const [options] of aplMocks.getRooms.mock.calls) {
+            expect(options).toMatchObject({ time: "9:00 AM" });
+        }
 
         for (const day of result.suggestedAlternativeDays) {
             const searchUrl = new URL(day.searchUrl, "http://localhost/shared-learning-room");
             expect(searchUrl.searchParams.get("location")).toBe("Central Library");
             expect(searchUrl.searchParams.get("date")).toBe(day.date);
+            expect(searchUrl.searchParams.get("startTime")).toBe("9:00 AM");
             expect(searchUrl.searchParams.get("duration")).toBe("120");
             expect(searchUrl.searchParams.get("people")).toBe("4");
             expect(searchUrl.searchParams.get("display")).toBe("on");
             expect(searchUrl.searchParams.get("whiteboard")).toBe("on");
         }
+    });
+
+    it("offers each location's start times and narrows all-location results to the start time", async () => {
+        mockResolvedMetadata("meeting-room");
+        aplMocks.getMeetingRoomAvailabilityByLocation.mockResolvedValue({
+            data: {},
+            error: undefined,
+        });
+
+        const loaderData = await loader({
+            params: { roomKind: "meeting-room" },
+            url: new URL("http://localhost/meeting-room?location=all&startTime=9%3A15+AM"),
+        } as never);
+        const searchPageData = await loaderData.searchPageData;
+        await searchPageData.deferredSearchData;
+
+        expect(searchPageData.locationOptions[0].startTimes).toEqual(["9:00 AM", "9:15 AM"]);
+        expect(searchPageData.anyLocationStartTimes).toEqual(["9:00 AM", "9:15 AM"]);
+        expect(aplMocks.getMeetingRoomAvailabilityByLocation).toHaveBeenCalledWith(
+            expect.objectContaining({ time: "9:15 AM" }),
+        );
     });
 
     it("uses the meeting-room detail query for a selected meeting-room branch", async () => {

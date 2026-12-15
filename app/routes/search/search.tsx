@@ -16,6 +16,7 @@ import {
     createSearchParams,
     createSearchResults,
     filterSearchResults,
+    listStartTimesAcrossLocations,
     type BranchSearchResult,
     type LocationOption,
     type RoomSearchResult,
@@ -118,6 +119,7 @@ type DeferredSearchData =
 
 interface SearchPageData {
     locationOptions: LocationOption[];
+    anyLocationStartTimes: string[];
     deferredSearchData: Promise<DeferredSearchData>;
 }
 
@@ -138,6 +140,7 @@ async function resolveDeferredSearchData({
     const searchOptions = {
         location: searchFilters.location === "all" ? undefined : searchFilters.location,
         date: Number.isNaN(parsedDate.valueOf()) ? undefined : parsedDate,
+        time: searchFilters.startTime || undefined,
         capacity: Number.isFinite(parsedPeople) && parsedPeople > 0 ? parsedPeople : undefined,
         duration:
             Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : undefined,
@@ -253,6 +256,8 @@ async function resolveSearchPageData({
             apl.getBranchDirectory(),
             apl.getBranchCoordinates(),
         ]);
+    // After the branch lookup, which syncs the room inventory this reads, so the two don't both scrape it.
+    const startMinutesResult = await apl.getStartMinutesByLocation(roomKind);
 
     const locationBranches = !meetingOrSharedResult.error ? meetingOrSharedResult.data : [];
     const branchDirectory = !branchDirectoryResult.error ? branchDirectoryResult.data : [];
@@ -260,6 +265,7 @@ async function resolveSearchPageData({
         !branchCoordinatesResult.error && branchCoordinatesResult.data
             ? branchCoordinatesResult.data
             : [];
+    const startMinutesByLocation = !startMinutesResult.error ? startMinutesResult.data : {};
     const allSearchResults = createSearchResults(
         locationBranches,
         branchDirectory,
@@ -285,7 +291,8 @@ async function resolveSearchPageData({
     ]);
 
     return {
-        locationOptions: createLocationOptions(allSearchResults),
+        locationOptions: createLocationOptions(allSearchResults, startMinutesByLocation),
+        anyLocationStartTimes: listStartTimesAcrossLocations(startMinutesByLocation),
         deferredSearchData:
             maybeResolved.type === "resolved"
                 ? Promise.resolve(maybeResolved.data)
@@ -326,6 +333,7 @@ export async function loader({ params, url }: Route.LoaderArgs) {
 }
 
 const EMPTY_LOCATION_OPTIONS: LocationOption[] = [];
+const EMPTY_START_TIMES: string[] = [];
 
 function SearchFiltersContent({
     currentDate,
@@ -336,10 +344,11 @@ function SearchFiltersContent({
     searchFilters: SearchFilters;
     searchPageData: Promise<SearchPageData>;
 }) {
-    const { locationOptions } = use(searchPageData);
+    const { locationOptions, anyLocationStartTimes } = use(searchPageData);
 
     return (
         <SearchFiltersForm
+            anyLocationStartTimes={anyLocationStartTimes}
             currentDate={currentDate}
             locationOptions={locationOptions}
             searchFilters={searchFilters}
@@ -356,6 +365,7 @@ function SearchFiltersLoading({
 }) {
     return (
         <SearchFiltersForm
+            anyLocationStartTimes={EMPTY_START_TIMES}
             currentDate={currentDate}
             isInitialLoading
             locationOptions={EMPTY_LOCATION_OPTIONS}

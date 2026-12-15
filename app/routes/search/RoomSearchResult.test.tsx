@@ -9,6 +9,7 @@ import { RoomSearchResult } from "./RoomSearchResult";
 const filters: SearchFilters = {
     location: "Central Library",
     date: "2026-07-15",
+    startTime: "",
     duration: "120",
     people: "4",
     display: true,
@@ -72,5 +73,15 @@ describe("RoomSearchResult", () => {
 
         expect(markup).toContain("location=Carver+Branch");
         expect(markup).not.toContain("location=George+Washington+Carver+Branch");
+    });
+
+    it("carries the start-time filter into review so returning to search keeps it", () => {
+        const markup = renderToStaticMarkup(
+            <MemoryRouter>
+                <RoomSearchResult filters={{ ...filters, startTime: "9:00 AM" }} result={result} />
+            </MemoryRouter>,
+        );
+
+        expect(markup).toContain("startTime=9%3A00+AM&amp;time=9%3A00+AM");
     });
 });
