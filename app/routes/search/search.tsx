@@ -1,5 +1,5 @@
 import { Card, CardGroup, CardHeader } from "@trussworks/react-uswds";
-import { Suspense, use } from "react";
+import { Suspense, use, type ReactNode } from "react";
 
 import { Breadcrumbs } from "~/components/Breadcrumbs";
 import { apl, type SearchOptions } from "~/lib/apl-client/apl-live-client.server";
@@ -331,16 +331,19 @@ function SearchFiltersContent({
     currentDate,
     searchFilters,
     searchPageData,
+    currentLocationLink,
 }: {
     currentDate: string;
     searchFilters: SearchFilters;
     searchPageData: Promise<SearchPageData>;
+    currentLocationLink: ReactNode;
 }) {
     const { locationOptions } = use(searchPageData);
 
     return (
         <SearchFiltersForm
             currentDate={currentDate}
+            currentLocationLink={currentLocationLink}
             locationOptions={locationOptions}
             searchFilters={searchFilters}
         />
@@ -350,13 +353,16 @@ function SearchFiltersContent({
 function SearchFiltersLoading({
     currentDate,
     searchFilters,
+    currentLocationLink,
 }: {
     currentDate: string;
     searchFilters: SearchFilters;
+    currentLocationLink: ReactNode;
 }) {
     return (
         <SearchFiltersForm
             currentDate={currentDate}
+            currentLocationLink={currentLocationLink}
             isInitialLoading
             locationOptions={EMPTY_LOCATION_OPTIONS}
             searchFilters={searchFilters}
@@ -376,6 +382,7 @@ export default function Component({ loaderData }: Route.ComponentProps) {
     } = loaderData;
     const room = new Room(roomKind);
     const currentLocation = useCurrentLocation(mapboxToken);
+    const currentLocationLink = <CurrentLocationLink {...currentLocation} />;
 
     return (
         <>
@@ -384,15 +391,7 @@ export default function Component({ loaderData }: Route.ComponentProps) {
                 <CardGroup>
                     <Card>
                         <div className="px-5">
-                            <div className="flex flex-wrap items-center justify-between gap-[0.5rem] pt-2 pr-3">
-                                <Breadcrumbs
-                                    className="py-0"
-                                    links={site.breadcrumbs.search(room)}
-                                />
-                                {searchFilters.location === "all" ? (
-                                    <CurrentLocationLink {...currentLocation} />
-                                ) : null}
-                            </div>
+                            <Breadcrumbs className="pb-0" links={site.breadcrumbs.search(room)} />
                             <CardHeader className="flex flex-col gap-[0.75rem]">
                                 <h1 className="font-sans text-sans-2xl font-bold usa-card__heading">
                                     {room.displayName}
@@ -406,12 +405,14 @@ export default function Component({ loaderData }: Route.ComponentProps) {
                                 fallback={
                                     <SearchFiltersLoading
                                         currentDate={currentDate}
+                                        currentLocationLink={currentLocationLink}
                                         searchFilters={searchFilters}
                                     />
                                 }
                             >
                                 <SearchFiltersContent
                                     currentDate={currentDate}
+                                    currentLocationLink={currentLocationLink}
                                     searchFilters={searchFilters}
                                     searchPageData={searchPageData}
                                 />
